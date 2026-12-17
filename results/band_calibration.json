@@ -1,0 +1,109 @@
+{
+ "coverage_nominal95_all": 0.8693379790940766,
+ "q95_all": 3.6030182739194028,
+ "q95_calibration_half": 3.461150171312192,
+ "coverage_test_half_with_q": 0.9372822299651568,
+ "coverage_test_half_uncalibrated": 0.867595818815331,
+ "band_scale": 1.7658929445470368,
+ "n_points": 574,
+ "per_curve": [
+  {
+   "area": "86nm",
+   "curve": "background",
+   "sweep": "down",
+   "coverage_196": 0.8780487804878049,
+   "n": 41
+  },
+  {
+   "area": "86nm",
+   "curve": "background",
+   "sweep": "up",
+   "coverage_196": 0.8536585365853658,
+   "n": 41
+  },
+  {
+   "area": "86nm",
+   "curve": "region1",
+   "sweep": "down",
+   "coverage_196": 0.7804878048780488,
+   "n": 41
+  },
+  {
+   "area": "86nm",
+   "curve": "region1",
+   "sweep": "up",
+   "coverage_196": 0.8536585365853658,
+   "n": 41
+  },
+  {
+   "area": "86nm",
+   "curve": "region2",
+   "sweep": "down",
+   "coverage_196": 0.8780487804878049,
+   "n": 41
+  },
+  {
+   "area": "86nm",
+   "curve": "region2",
+   "sweep": "up",
+   "coverage_196": 0.8536585365853658,
+   "n": 41
+  },
+  {
+   "area": "86nm",
+   "curve": "region3",
+   "sweep": "down",
+   "coverage_196": 0.6585365853658537,
+   "n": 41
+  },
+  {
+   "area": "86nm",
+   "curve": "region3",
+   "sweep": "up",
+   "coverage_196": 0.926829268292683,
+   "n": 41
+  },
+  {
+   "area": "86nm",
+   "curve": "region4",
+   "sweep": "down",
+   "coverage_196": 0.9512195121951219,
+   "n": 41
+  },
+  {
+   "area": "86nm",
+   "curve": "region4",
+   "sweep": "up",
+   "coverage_196": 0.8780487804878049,
+   "n": 41
+  },
+  {
+   "area": "10nm",
+   "curve": "background",
+   "sweep": "down",
+   "coverage_196": 0.9512195121951219,
+   "n": 41
+  },
+  {
+   "area": "10nm",
+   "curve": "background",
+   "sweep": "up",
+   "coverage_196": 0.8780487804878049,
+   "n": 41
+  },
+  {
+   "area": "10nm",
+   "curve": "region1",
+   "sweep": "down",
+   "coverage_196": 0.9512195121951219,
+   "n": 41
+  },
+  {
+   "area": "10nm",
+   "curve": "region1",
+   "sweep": "up",
+   "coverage_196": 0.8780487804878049,
+   "n": 41
+  }
+ ]
+}

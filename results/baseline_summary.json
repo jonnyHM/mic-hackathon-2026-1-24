@@ -1,0 +1,15 @@
+{
+ "baseline_mean_biases_with_value": 7.2,
+ "baseline_min": 0,
+ "baseline_max": 17,
+ "rmse_poly5_median": 2.2115519462954163,
+ "rmse_gp_median": 0.19310202730210235,
+ "rmse_raw_scanA_median": 0.1948365643620491,
+ "gp_better_in": 14,
+ "n_curves": 14,
+ "rmse_poly5_pA_median": 156.0831942232013,
+ "rmse_gp_pA_median": 153.72222207831356,
+ "rmse_poly5_pA_absV_le1_median": 63.359565569185506,
+ "rmse_gp_pA_absV_le1_median": 6.044512962850414,
+ "gp_better_pA_in": 11
+}

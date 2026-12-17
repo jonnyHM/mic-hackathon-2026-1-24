@@ -1,0 +1,9 @@
+# challenge data belong to UC Merced (no licence stated): never commit
+data/
+*.ibw
+# derived per-pixel arrays and demo data are regenerated from the data by the scripts
+results/*/arrays.npz
+demo/data_*.json
+__pycache__/
+*.pyc
+.ipynb_checkpoints/

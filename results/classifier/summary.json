@@ -1,0 +1,20 @@
+{
+ "n_series": 60,
+ "n_regions": 277,
+ "n_train": 191,
+ "n_test": 86,
+ "class_counts": {
+  "no defect": 61,
+  "low conduction only": 60,
+  "wider gap + low conduction": 57,
+  "high conduction": 53,
+  "wider gap only": 46
+ },
+ "test_accuracy_logreg": 0.9302325581395349,
+ "test_macro_f1_logreg": 0.934162104003174,
+ "test_accuracy_gboost": 0.9534883720930233,
+ "test_macro_f1_gboost": 0.9546749245159946,
+ "test_unknown_rate": 0.10465116279069768,
+ "test_accuracy_when_answered": 0.935064935064935,
+ "chance_accuracy": 0.23255813953488372
+}

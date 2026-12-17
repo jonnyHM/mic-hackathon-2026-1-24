@@ -1,0 +1,6 @@
+,wider gap + low conduction,wider gap only,high conduction,low conduction only,no defect
+wider gap + low conduction,15,1,0,0,0
+wider gap only,0,17,0,0,1
+high conduction,0,0,12,0,1
+low conduction only,0,0,0,19,1
+no defect,0,0,0,2,17

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MoS2 conductive atomic force microscopy defect explorer</title>
+<meta name="claude:search" content="Interactive explorer for conductive atomic force microscopy bias sweeps on MoS2. Hover a pixel of the drift-corrected current map to see its current-voltage and differential conductance curves with uncertainty bands, compare defects with background, and inspect a 2D feature map that marks hard-to-classify pixels. Includes a drift-versus-time chart and a defect table.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mut:light-dark(#666,#9a9a9a);--rule:light-dark(#ddd,#2a2a2a);--navy:light-dark(#1f3a68,#7fa2e0);--acc:#e4002b;--bgc:light-dark(#888,#777);--panel:light-dark(#f4f6fa,#161a22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+header{border-top:6px solid var(--navy);padding:20px 16px 8px;max-width:1240px;margin:auto}
+h1{font:800 clamp(28px,4.2vw,46px)/1.05 Archivo;font-stretch:112%;margin:0 0 8px}
+.lead{color:var(--mut);max-width:70ch;margin:0}
+main{max-width:1240px;margin:auto;padding:8px 16px 40px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.seg{display:inline-flex;border:1px solid var(--navy);border-radius:6px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:9px 12px;font-size:14px;min-height:26px}
+.seg button[aria-pressed=true]{background:var(--navy);color:var(--bg)}
+.seg button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input[type=range]{width:min(100%,340px);accent-color:var(--navy);height:30px}
+.vb{font:800 30px/1 Archivo;font-stretch:112%;color:var(--navy);min-width:4.2ch;display:inline-block}
+.imgwrap{position:relative;aspect-ratio:1;width:100%;max-width:620px;background:#000}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+#ov{position:absolute;inset:0}
+.cap{font-size:13px;color:var(--mut);margin:6px 0 0}
+h2{font:800 20px/1.1 Archivo;font-stretch:112%;margin:18px 0 6px}
+svg{width:100%;display:block;overflow:visible}
+svg text{font:12px Archivo,sans-serif;fill:var(--mut)}
+.ax{stroke:var(--rule)}
+.band{opacity:.22;transition:opacity .25s ease-in-out}
+.ln{fill:none;stroke-width:2;transition:opacity .25s ease-in-out}
+.full{grid-column:1/-1}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:top}th{font-weight:600}
+.scroll{overflow-x:auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut)}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
+#tip{font-size:14px;min-height:1.5em}
+#fmap{width:100%;max-width:420px;height:auto;aspect-ratio:1}
+.fade{animation:f .18s ease-out}@keyframes f{from{opacity:.55}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><h1>MoS<sub>2</sub> defects conduct less on both sides of 0&nbsp;V</h1>
+<p class="lead" id="lead">Loading data…</p></header>
+<main>
+<section>
+ <div class="ctl"><span class="seg" id="area"></span><span class="seg" id="sweep"><button data-v="0" aria-pressed="true">Dataset 1 (down)</button><button data-v="1" aria-pressed="false">Dataset 2 (up)</button><button data-v="2" aria-pressed="false">Both (mean)</button></span></div>
+ <div class="ctl"><span class="vb" id="vlab">+2.0 V</span><input type="range" id="v" min="0" max="40" value="40" aria-label="Bias"></div>
+ <div class="ctl"><span class="seg" id="mode"><button data-v="cur" aria-pressed="true">Current</button><button data-v="con" aria-pressed="false">Contrast</button><button data-v="ano" aria-pressed="false">Anomaly</button><button data-v="dif" aria-pressed="false">Difficult</button></span></div>
+ <div class="imgwrap"><canvas id="img" width="128" height="128"></canvas><canvas id="ov" width="512" height="512"></canvas></div>
+ <p class="cap" id="cap">Hover or tap a pixel.</p>
+ <h2>Feature map: where each pixel sits</h2>
+ <canvas id="fmap" width="420" height="420" aria-label="2D histogram of pixel features"></canvas>
+ <p class="cap">x: contrast at conduction-band biases (+1 to +2 V). y: contrast in the negative half of the background gap (gap start to 0 V; the positive half already shows the conduction onset). Grey = pixel density; red = pixels the mixture model cannot assign with confidence (normalised entropy over 0.5). Ring = hovered pixel.</p>
+</section>
+<section>
+ <div id="tip"></div>
+ <div class="legend"><span><i style="background:var(--navy)"></i>hovered pixel (2x2 bin, points) and its region (line, 95 % GP band)</span><span><i style="background:var(--bgc)"></i>background</span><span><i style="background:var(--navy);opacity:.4"></i>other sweep (other dataset), dashed; with "mean" selected, solid = down sweep</span></div>
+ <div class="ctl"><span class="seg" id="scale"><button data-v="lin" aria-pressed="false">Linear</button><button data-v="log" aria-pressed="true">Symlog</button></span> <span class="seg"><button id="exp1">Download hovered curve (CSV)</button><button id="expA">Download all regions (CSV)</button></span></div>
+ <details id="csvbox" hidden><summary>CSV text (copy if the download is blocked)</summary><textarea id="csvtxt" rows="6" style="width:100%;font:12px monospace" readonly></textarea></details>
+ <h2>Current-voltage (I&#8209;V) curve</h2><svg id="iv" height="280"></svg>
+ <h2>Differential conductance (dI/dV)</h2><svg id="di" height="220"></svg>
+ <h2>Drift between scans</h2><svg id="dr" height="220"></svg>
+ <p class="cap">Dots: offsets measured by cross-correlation (blue down sweep, red up sweep). Line and band: Gaussian-process fit vs time, used where correlation fails (low-signal biases).</p>
+</section>
+<section class="full"><h2>Detected regions</h2><div class="scroll"><table id="tab"></table></div><p class="cap" id="foot"></p></section>
+<section class="full"><h2>Adaptive voltage sampling (simulation, a measurement-planning tool)</h2>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px"><div><svg id="ad1" height="230"></svg><p class="cap">Median reconstruction error of a defect I-V curve against the number of voltages measured (of 41). Grey: evenly spaced; amber: random; navy: adaptive (start with 5 evenly spaced voltages, then add the one where the Gaussian process is least certain).</p></div>
+ <div><svg id="ad2" height="230"></svg><p class="cap">One synthetic defect (up sweep), 20 of 41 voltages. Black: true current. Grey/navy: reconstruction and chosen voltages, evenly spaced vs adaptive.</p></div></div>
+ <p class="cap" id="adcap"></p></section>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const AREAS=['86nm','10nm'];const cache={};let D,S={area:'86nm',sw:0,v:40,mode:'cur',scale:'log',hx:-1,hy:-1};
+const dec=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new Int16Array(u.buffer)};
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function load(a){if(cache[a])return cache[a];const r=await fetch('data_'+a+'.json');if(!r.ok)return null;const j=await r.json();
+ j.Ia=dec(j.I);j.La=dec(j.labels);j.Va=dec(j.valid);j.Fa=dec(j.F);j.Ea=dec(j.entropy);j.Aa=dec(j.anomaly);cache[a]=j;return j}
+function seg(id,cb){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of $(id).children)x.setAttribute('aria-pressed',x===b);cb(b.dataset.v)})}
+const nV=()=>D.vs.length,HW=()=>D.size[0]*D.size[1];
+const Ipx=(k,v,i)=>D.Ia[(k*nV()+v)*HW()+i];
+const Ipk=(k,v,i)=>{if(k<2)return Ipx(k,v,i);const a=Ipx(0,v,i),b=Ipx(1,v,i);return a<=-32768?b:b<=-32768?a:(a+b)/2};
+function imgData(){const [h,w]=D.size,n=h*w,out=new Float32Array(n);const k=S.sw,v=S.v;
+ if(S.mode==='cur'||S.mode==='con'){for(let i=0;i<n;i++)out[i]=Ipk(k,v,i);
+  if(S.mode==='con'){for(let y=0;y<h;y++){const row=[];for(let x=0;x<w;x++)if(D.Va[y*w+x])row.push(out[y*w+x]);row.sort((a,b)=>a-b);const m=row.length?row[row.length>>1]:0;for(let x=0;x<w;x++)out[y*w+x]-=m}}}
+ else if(S.mode==='ano'){for(let i=0;i<n;i++)out[i]=D.Aa[i]/100}else{for(let i=0;i<n;i++)out[i]=D.Ea[i]/1000}
+ return out}
+function cmap(t){// navy-white-red diverging for contrast, inferno-like for others
+ const st=S.mode==='con'?[[31,58,104],[245,245,245],[228,0,43]]:[[0,0,4],[120,28,109],[237,105,37],[252,255,164]];
+ t=Math.max(0,Math.min(1,t));const p=t*(st.length-1),i=Math.min(st.length-2,Math.floor(p)),f=p-i;return st[i].map((c,j)=>c+(st[i+1][j]-c)*f)}
+function drawImg(){const [h,w]=D.size,c=$('#img');c.width=w;c.height=h;const g=c.getContext('2d'),im=g.createImageData(w,h),a=imgData();
+ const vals=[];for(let i=0;i<a.length;i++)if(D.Va[i])vals.push(a[i]);vals.sort((x,y)=>x-y);let lo=vals[Math.floor(vals.length*.01)],hi=vals[Math.floor(vals.length*.99)];
+ if(S.mode==='con'){const m=Math.max(Math.abs(lo),Math.abs(hi));lo=-m;hi=m}if(S.mode==='dif'){lo=0;hi=1}
+ for(let i=0;i<a.length;i++){const [r,gg,b]=D.Va[i]?cmap((a[i]-lo)/(hi-lo||1)):[40,40,40];im.data.set([r,gg,b,255],i*4)}g.putImageData(im,0,0);
+ c.classList.remove('fade');void c.offsetWidth;c.classList.add('fade');drawOv()}
+function drawOv(){const c=$('#ov'),g=c.getContext('2d'),[h,w]=D.size,s=c.width/w;g.clearRect(0,0,c.width,c.height);
+ const weak=l=>(D.regions[l-1]||{}).class==='weak feature';for(let y=0;y<h;y++)for(let x=0;x<w;x++){const l=D.La[y*w+x];if(!l)continue;if(weak(l)&&(x+y)%2)continue;g.fillStyle=weak(l)?'rgba(255,196,64,.95)':'rgba(255,255,255,.9)';
+  if(x===0||D.La[y*w+x-1]!==l)g.fillRect(x*s,y*s,1.5,s);if(x===w-1||D.La[y*w+x+1]!==l)g.fillRect((x+1)*s-1.5,y*s,1.5,s);
+  if(y===0||D.La[(y-1)*w+x]!==l)g.fillRect(x*s,y*s,s,1.5);if(y===h-1||D.La[(y+1)*w+x]!==l)g.fillRect(x*s,(y+1)*s-1.5,s,1.5)}
+ g.font='bold 22px Archivo';for(const r of D.regions){g.fillStyle=r.class==='weak feature'?'#ffc440':'#fff';g.fillText(r.region,(r.centre_x_px/2+6)*s,(r.centre_y_px/2-6)*s)}
+ if(S.hx>=0){g.strokeStyle=css('--acc');g.lineWidth=2;g.strokeRect((S.hx-1.5)*s,(S.hy-1.5)*s,4*s,4*s)}}
+// --- charts
+function sy(v){return S.scale==='log'?Math.sign(v)*Math.log10(1+Math.abs(v)/10):v}
+function chart(svg,series,opt){const W=svg.clientWidth||500,H=+svg.getAttribute('height'),L=54,R=10,T=8,B=28;
+ let ys=[];for(const s of series)for(const k of ['y','lo','hi'])if(s[k])for(const v of s[k])if(isFinite(v))ys.push(opt.tr(v));
+ let y0=Math.min(...ys),y1=Math.max(...ys);if(opt.ylim){y0=opt.tr(opt.ylim[0]);y1=opt.tr(opt.ylim[1])}if(y1-y0<1e-9){y1+=1;y0-=1}
+ const [x0,x1]=opt.xlim,X=v=>L+(v-x0)/(x1-x0)*(W-L-R),Y=v=>T+(1-(opt.tr(v)-y0)/(y1-y0))*(H-T-B);
+ const Yt=t=>T+(1-(t-y0)/(y1-y0))*(H-T-B);
+ let o=`<line class="ax" x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}"/><line class="ax" x1="${L}" x2="${L}" y1="${T}" y2="${H-B}"/>`;
+ for(const t of opt.xt)o+=`<text x="${X(t)}" y="${H-8}" text-anchor="middle">${t}</text>`;
+ for(const t of opt.yt(y0,y1)){const yy=Yt(t.t);if(yy<T-1||yy>H-B+1)continue;o+=`<line class="ax" x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" opacity=".35"/><text x="${L-6}" y="${yy+4}" text-anchor="end">${t.l}</text>`}
+ o+=`<text x="${L}" y="${T+10}" dx="6">${opt.ylab}</text><text x="${W-R}" y="${H-B-6}" text-anchor="end">${opt.xlab}</text>`;
+ for(const s of series){const ok=i=>isFinite(s.y[i]);
+  if(s.lo){let p='';s.x.forEach((x,i)=>p+=(i?'L':'M')+X(x)+','+Y(s.hi[i]));for(let i=s.x.length-1;i>=0;i--)p+='L'+X(s.x[i])+','+Y(s.lo[i]);o+=`<path class="band" d="${p}Z" fill="${s.c}" opacity="${s.bo??.22}"/>`}
+  if(s.pts){s.x.forEach((x,i)=>{if(ok(i))o+=`<circle cx="${X(x)}" cy="${Y(s.y[i])}" r="${s.r||2.6}" fill="${s.c}" opacity="${s.op??1}"/>`;if(s.e&&ok(i))o+=`<line x1="${X(x)}" x2="${X(x)}" y1="${Y(s.y[i]-s.e[i])}" y2="${Y(s.y[i]+s.e[i])}" stroke="${s.c}" opacity=".6"/>`})}
+  else{let p='',m=0;s.x.forEach((x,i)=>{if(!ok(i)){m=0;return}p+=(m?'L':'M')+X(x)+','+Y(s.y[i]);m=1});o+=`<path class="ln" d="${p}" stroke="${s.c}" stroke-dasharray="${s.dash||''}" opacity="${s.op??1}"/>`}}
+ svg.innerHTML=o}
+const ytLin=(a,b)=>{const st=Math.pow(10,Math.floor(Math.log10((b-a)/4||1)));const n=(b-a)/st>8?st*2:st;const out=[];for(let t=Math.ceil(a/n)*n;t<=b;t+=n)out.push({t,l:+t.toPrecision(3)});return out};
+const ytLog=(a,b)=>{const out=[];for(const v of [-1e4,-1e3,-100,-10,0,10,100,1e3,1e4]){out.push({t:sy(v),l:v})}return out};
+function regionAt(i){return D.La[i]||0}
+function curvesFor(name,k){return D.curves[name][k?'up':'down']}
+function drawCharts(){const k=S.sw===2?0:S.sw,kp=S.sw,nav=css('--navy'),bgc=css('--bgc');const w=D.size[1];
+ const i=S.hx>=0?S.hy*w+S.hx:-1,r=i>=0?regionAt(i):0,name=r?'region'+r:'background';
+ const ser=[];for(const kk of [1-k,k]){const main=kk===k,bg=curvesFor('background',kk),cr=curvesFor(name,kk);
+  ser.push({x:bg.V,y:bg.I,lo:main?bg.lo:null,hi:bg.hi,c:bgc,dash:main?'':'5 4',op:main?1:.5});
+  if(r)ser.push({x:cr.V,y:cr.I,lo:main?cr.lo:null,hi:cr.hi,c:nav,dash:main?'':'5 4',op:main?1:.45})}
+ if(i>=0){const vs=D.vs;const y=vs.map((_,v)=>{let s=0,c=0;for(const dy of [0,1])for(const dx of [0,1]){const j=Math.min(D.size[0]-1,S.hy+dy)*w+Math.min(w-1,S.hx+dx);const q=Ipk(kp,v,j);if(q>-32768){s+=q;c++}}return c?s/c:NaN});
+  ser.push({x:vs,y,pts:1,c:nav,r:2.4})}
+ else{const bg=curvesFor('background',k);ser.push({x:bg.pV,y:bg.pI,e:bg.pse,pts:1,c:bgc})}
+ const tr=S.scale==='log'?sy:(v=>v);
+ chart($('#iv'),ser.map(s=>({...s})),{xlim:[-2,2],xt:[-2,-1,0,1,2],tr,yt:S.scale==='log'?ytLog:ytLin,ylab:'I (pA)',xlab:'sample bias (V)',ylim:S.scale==='lin'?[-200,Math.max(500,...ser.flatMap(s=>s.y).filter(isFinite))]:null});
+ const dser=[];for(const kk of [1-k,k]){const main=kk===k,bg=curvesFor('background',kk),cr=curvesFor(name,kk);
+  dser.push({x:bg.V,y:bg.dI,lo:main?bg.dlo:null,hi:bg.dhi,c:bgc,dash:main?'':'5 4',op:main?1:.5});if(r)dser.push({x:cr.V,y:cr.dI,lo:main?cr.dlo:null,hi:cr.dhi,c:nav,dash:main?'':'5 4',op:main?1:.45})}
+ chart($('#di'),dser,{xlim:[-2,2],xt:[-2,-1,0,1,2],tr:S.scale==='log'?sy:(v=>v),yt:S.scale==='log'?ytLog:ytLin,ylab:'dI/dV (pA/V)',xlab:'sample bias (V)',ylim:S.scale==='lin'?[-500,Math.min(12000,Math.max(1000,...dser.flatMap(s=>s.y).filter(isFinite)))]:null});
+ const reg=r?D.regions[r-1]:null;const ct=reg&&reg.predicted?` · classifier: ${esc(clsT(reg))}`:'';
+ $('#tip').innerHTML=i>=0?`<b>${esc(S.hx*D.px_nm).slice(0,5)} nm, ${esc(S.hy*D.px_nm).slice(0,5)} nm</b> · ${r?'region '+r:'background'} · difficulty ${(D.Ea[i]/1000).toFixed(2)}`+(reg?` · conduction ratio ${(+reg['cond_ratio_'+(k?'up':'down')]).toFixed(2)}`+ct:''):'Background mean shown. Hover the map.'}
+function drawDrift(){const d=D.drift,red=css('--acc'),nav=css('--navy');const ser=[];
+ for(const [key,gs,c,lab] of [['y','gy','#1f77b4','y'],['x','gx','#555','x']]){const g=d[key==='y'?'gy':'gx'],s=d[key==='y'?'gsy':'gsx'];
+  ser.push({x:d.t,y:g,lo:g.map((v,i)=>v-2*s[i]),hi:g.map((v,i)=>v+2*s[i]),c:key==='y'?nav:'#888'})}
+ const mk=(key,sw,c)=>({x:d.t.filter((_,i)=>d.measured[i]&&d.sweep[i]===sw),y:d[key].filter((_,i)=>d.measured[i]&&d.sweep[i]===sw),pts:1,c,r:2.2});
+ ser.push(mk('y',0,'#1f77b4'),mk('y',1,red),mk('x',0,'#1f77b4'),mk('x',1,red));
+ chart($('#dr'),ser,{xlim:[0,Math.ceil(Math.max(...d.t))],xt:[0,10,20,30,40,50].filter(t=>t<=Math.max(...d.t)+1),tr:v=>v,yt:ytLin,ylab:'offset (px): navy y, grey x',xlab:'time (min)'})}
+function drawF(){const c=$('#fmap'),g=c.getContext('2d'),W=c.width,n=HW(),B=70;const lim=8;g.clearRect(0,0,W,W);
+ const hist=new Float32Array(B*B);const P=i=>[D.Fa[i*3]/100,D.Fa[i*3+1]/100];const bx=v=>Math.max(0,Math.min(B-1,Math.floor((v+lim)/(2*lim)*B)));
+ for(let i=0;i<n;i++){if(!D.Va[i])continue;const [a,b]=P(i);hist[bx(-b)*B+bx(a)]++}
+ const mx=Math.log(1+Math.max(...hist)),s=W/B;for(let y=0;y<B;y++)for(let x=0;x<B;x++){const v=hist[y*B+x];if(!v)continue;const t=Math.log(1+v)/mx;g.fillStyle=`rgba(${Math.round(90-60*t)},${Math.round(100-60*t)},${Math.round(120-30*t)},${.15+.85*t})`;g.fillRect(x*s,y*s,s,s)}
+ g.fillStyle='rgba(228,0,43,.55)';for(let i=0;i<n;i++){if(!D.Va[i]||D.Ea[i]<500)continue;const [a,b]=P(i);g.fillRect((a+lim)/(2*lim)*W-1,(lim-b)/(2*lim)*W-1,2,2)}
+ g.strokeStyle=css('--mut');g.beginPath();g.moveTo(W/2,0);g.lineTo(W/2,W);g.moveTo(0,W/2);g.lineTo(W,W/2);g.stroke();
+ g.fillStyle=css('--mut');g.font='13px Archivo';g.fillText('dark in conduction band ←',6,W/2-6);g.fillText('→ bright',W-60,W/2-6);g.fillText('bright in gap ↑',W/2+6,16);g.fillText('dark in gap ↓',W/2+6,W-8);
+ if(S.hx>=0){const i=S.hy*D.size[1]+S.hx,[a,b]=P(i);g.strokeStyle=css('--navy');g.lineWidth=3;g.beginPath();g.arc((a+lim)/(2*lim)*W,(lim-b)/(2*lim)*W,8,0,7);g.stroke()}}
+function clsT(r){if(!r||!r.predicted)return 'not run';return r.predicted==='unknown'?`unknown (closest: ${r.top_class}, probability ${(+r.p_top).toFixed(2)}${r.out_of_distribution?', outside the simulated range':''})`:`${r.predicted} (probability ${(+r.p_top).toFixed(2)})`}
+function table(){const cols=['region','class','trained classifier','centre (nm)','core area (nm²)','conduction ratio down / up','bright/dark runs touching the gap, down sweep','same, up sweep','−2 V difference z down / up'];
+ $('#tab').innerHTML='<tr>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr>'+D.regions.map(r=>`<tr><td>${r.region}</td><td>${esc(r.class||'defect')}</td><td>${esc(clsT(r))}</td><td>${(+r.centre_x_nm).toFixed(1)}, ${(+r.centre_y_nm).toFixed(1)}</td><td>${(+r.core_area_nm2).toFixed(1)}</td><td>${(+r.cond_ratio_down).toFixed(2)} / ${(+r.cond_ratio_up).toFixed(2)}</td><td>${esc(r.midgap_down||'none')}</td><td>${esc(r.midgap_up||'none')}</td><td>${(+r.I_minus2V_diff_z_down).toFixed(1)} / ${(+r.I_minus2V_diff_z_up).toFixed(1)}</td></tr>`).join('');
+ const s=D.summary;$('#foot').textContent=`${s.n_scans} scans, ${s.scan_size_nm} nm field. Background gap (background current within ${s.gap_pA} pA of its 0 V value in both sweeps): ${s.gap_down_V.map(v=>v.toFixed(1)).join(' to ')} V. A run is bright/dark when the region's 95th/5th percentile contrast passes the background's 99.9th/0.1th. Current at 0 V: ${s.offset_pA_at_0V.toFixed(1)} pA (amplifier offset, not subtracted). Conduction ratio = defect core current / background current, mean over +1 to +2 V. Every region passed a held-out check: found in one sweep, it is also brighter or darker than chance in the other sweep (mask moved to 2000 random places, Bonferroni-corrected), and its I-V differs from background by more than 3 standard errors at 3 or more biases in each sweep. Bright and dark refer to the signed current: below 0 V the current is negative, so a bright defect there carries less current than the background (closer to its 0 V value), as does a dark defect above 0 V. The defects' low-current window is wider than the background gap. Weak feature (amber, dotted outline) = conduction ratio within 10 % of background. GP bands are widened by ${(+s.band_scale).toFixed(2)}x so that 95 % bands cover held-out repeat scans. Trained classifier: logistic regression trained on four simulated defect types plus no defect (93 % correct on held-out simulated series); it answers unknown when its top probability is below 0.6 or the region lies outside the simulated range.`}
+function lead(){const s=D.summary,dn=s.drift_total_nm;$('#lead').textContent=`${s.scan_size_nm} nm field, ${s.n_scans} scans over ${s.duration_min.toFixed(0)} min. Drift ${dn[0].toFixed(1)} nm (y) and ${dn[1].toFixed(1)} nm (x) corrected; ${s.measured_offsets} offsets measured, the rest filled by a Gaussian process (GP) in time. ${s.n_regions} region${s.n_regions>1?'s':''} found without knowing positions or voltages.`;$('#cap').textContent='Hover or tap a pixel. White outline: defect; amber dotted: weak feature. Outlines: '+(D.area==='86nm'?'regions from the bias-cube detector (all biases).':'region from the best-image detector (one defect fills a third of this field).')+' Grey border: outside the area covered by every scan after drift correction.'}
+async function setArea(a){const j=await load(a);if(!j){$('#lead').textContent='Data for '+a+' not available yet.';return}D=j;S.area=a;
+ const ds=a==='86nm'?[1,2]:[3,4],bs=$('#sweep').children;bs[0].textContent=`Dataset ${ds[0]} (down)`;bs[1].textContent=`Dataset ${ds[1]} (up)`;bs[2].textContent=`Datasets ${ds[0]}+${ds[1]} (mean)`;S.hx=-1;$('#v').max=nV()-1;S.v=Math.min(S.v,nV()-1);$('#v').value=S.v;lead();table();upd();drawDrift();drawF()}
+function upd(){$('#vlab').textContent=(D.vs[S.v]>0?'+':'')+D.vs[S.v].toFixed(1)+' V';drawImg();drawCharts()}
+$('#area').innerHTML=AREAS.map((a,i)=>`<button data-v="${a}" aria-pressed="${!i}">${a.replace('nm',' nm field')}</button>`).join('');
+seg('#area',setArea);seg('#sweep',v=>{S.sw=+v;upd()});seg('#mode',v=>{S.mode=v;drawImg()});seg('#scale',v=>{S.scale=v;drawCharts()});
+$('#v').addEventListener('input',e=>{S.v=+e.target.value;upd()});
+const pick=e=>{const r=$('#ov').getBoundingClientRect(),[h,w]=D.size;const x=Math.floor((e.clientX-r.left)/r.width*w),y=Math.floor((e.clientY-r.top)/r.height*h);if(x<0||y<0||x>=w||y>=h)return;if(x===S.hx&&y===S.hy)return;S.hx=x;S.hy=y;drawOv();drawCharts();drawF()};
+$('#ov').addEventListener('pointermove',pick);$('#ov').addEventListener('pointerdown',pick);
+new ResizeObserver(()=>{if(D){drawCharts();drawDrift()}}).observe($('main'));
+setArea('86nm');
+// --- export of I-V and dI/dV curves with bands
+function csvFor(names){const h='field,curve,sweep,kind,bias_V,I_pA,I_lo_pA,I_hi_pA,se_pA,dIdV_pA_per_V,dIdV_lo,dIdV_hi';const L=[h];
+ for(const n of names)for(const sw of ['down','up']){const c=D.curves[n][sw];
+  c.V.forEach((v,i)=>L.push([D.area,n,sw,'gp_95pc_band',v,c.I[i],c.lo[i],c.hi[i],'',c.dI[i],c.dlo[i],c.dhi[i]].join(',')));
+  c.pV.forEach((v,i)=>L.push([D.area,n,sw,'measured_mean',v,c.pI[i],'','',c.pse[i],'','',''].join(',')))}
+ return L.join('\n')+'\n'}
+let DLS=null;if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{DLS=d}).catch(()=>{});
+async function dl(txt,fn){$('#csvtxt').value=txt;$('#csvbox').hidden=false;if(DLS){try{await DLS.save({filename:fn,data:new Blob([txt],{type:'text/csv'})});return}catch(e){$('#csvbox').open=true;return}}try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv'}));a.download=fn;document.body.appendChild(a);a.click();a.remove()}catch(e){$('#csvbox').open=true}}
+$('#exp1').addEventListener('click',()=>{const w=D.size[1],i=S.hx>=0?S.hy*w+S.hx:-1,r=i>=0?regionAt(i):0,n=r?'region'+r:'background';dl(csvFor(['background'].concat(r?[n]:[])),`deft_${D.area}_${n}.csv`)});
+$('#expA').addEventListener('click',()=>dl(csvFor(Object.keys(D.curves)),`deft_${D.area}_all_regions.csv`));
+// --- adaptive sampling panel (synthetic benchmark, scripts/adaptive_sampling.py)
+fetch('adaptive.json').then(r=>r.ok?r.json():null).then(A=>{if(!A)return;const Bs=[8,12,16,20],pb=A.per_budget;
+ const drawA=()=>{const cols={even:'#888',random:'#c9a227',adaptive:css('--navy')};
+  chart($('#ad1'),['even','random','adaptive'].map(n=>({x:Bs,y:Bs.map(b=>pb[b]['median_'+n]),c:cols[n]})).concat(['even','random','adaptive'].map(n=>({x:Bs,y:Bs.map(b=>pb[b]['median_'+n]),c:cols[n],pts:1,r:3}))),{xlim:[7,21],xt:Bs,tr:v=>v,yt:ytLin,ylim:[0,Math.max(...Bs.map(b=>pb[b].median_random))*1.05],ylab:'median error (arcsinh)',xlab:'voltages measured (of 41)'});
+  const E=A.example_at_20,ser=[{x:E.V,y:E.truth,c:'#111'}];for(const [n,c] of [['even','#888'],['adaptive',css('--navy')]]){const f=E.fits[n];ser.push({x:E.V,y:f.mean,c,op:.9});ser.push({x:f.idx.map(i=>E.V[i]),y:f.idx.map(i=>E.obs[i]),c,pts:1,r:3})}
+  chart($('#ad2'),ser,{xlim:[-2,2],xt:[-2,-1,0,1,2],tr:sy,yt:S.scale==='log'?ytLog:ytLin,ylab:'I (pA)',xlab:'sample bias (V)'})};
+ const s20=pb['20'],s21=pb['21'];$('#adcap').textContent=`Over ${A.n_curves} synthetic defect curves: at 20 of 41 voltages, adaptive choice has a ${Math.round(100*(1-s20.paired_median_ratio))} % lower median error than even spacing and is better on ${s20.adaptive_better} of ${A.n_curves} curves. At 21 voltages (exactly every second one) the gain is ${Math.round(100*(1-s21.paired_median_ratio))} %; at 8-16 voltages ${Bs.slice(0,3).map(b=>Math.round(100*(1-pb[b].paired_median_ratio))).join(', ')} %. Adaptive choice spends more voltages on the conduction onset (+0.3 to +1.8 V). This is a simulation on synthetic curves with the measured noise; it has not been run on the instrument.`;
+ drawA();new ResizeObserver(drawA).observe($('#ad1'))});
+}
+</script></body></html>

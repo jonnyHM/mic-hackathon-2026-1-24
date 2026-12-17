@@ -1,0 +1,11 @@
+area,region,sweep,baseline_biases_with_value,ours
+86nm,1,down,0,41
+86nm,1,up,0,41
+86nm,2,down,17,41
+86nm,2,up,16,41
+86nm,3,down,17,41
+86nm,3,up,17,41
+86nm,4,down,0,41
+86nm,4,up,1,41
+10nm,1,down,4,41
+10nm,1,up,0,41

@@ -1,0 +1,9 @@
+# challenge 1.24 (MoS2 c-AFM). Versions as installed and run on 2026-12-16, Python 3.13.
+numpy==2.5.3
+scipy==1.18.1
+pandas==3.0.5
+matplotlib==3.11.2
+scikit-learn==1.10.0
+scikit-image==0.26.0
+opencv-python-headless==5.1.0.95
+igor2==0.5.17
