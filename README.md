@@ -20,7 +20,7 @@ Team: Jonathan Hadji-Minaglou, Benjamin Rotonnelli, Mohamed Lahouij, Heba Elmagh
 |---|---|---|---|---|---|
 | 2 (86 nm) | 57.7, 30.2 | 0.49 / 0.41 | -0.5 to -0.1 V | -0.7 to -0.2 V | +0.1 V down, +0.3 V up |
 | 3 (86 nm) | 25.9, 57.5 | 0.65 / 0.50 | -0.4 to -0.2 V | -0.7 to -0.3 V | +0.1 V down, +0.3 V up |
-| 1, 4 (86 nm, weak features) | 10.0, 17.0; 66.7, 78.1 | 0.97 / 0.94; 0.95 / 1.04 | none | none | patchy, above +0.6 V |
+| 1, 4 (86 nm, weak features) | 10.0, 17.0; 66.7, 78.1 | 0.97 / 0.94; 0.95 / 1.04 | none | none | region 1: none; region 4: +0.2 to +0.5 V, down sweep only |
 | 1 (10 nm) | 4.2, 6.4 | 0.63 / 0.84 | -0.6 to 0.0 V | -0.7 to -0.2 V | patchy: +0.7 V down, +0.5 V up |
 
 ![iv](figures/iv.png)
